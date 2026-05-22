@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Для Леры ❤️</title>
+    <!-- Подключаем красивый рукописный шрифт -->
+    <link href="https://fonts.googleapis.com/css2?family=Marck+Script&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at center, #1a0b14 0%, #000000 100%);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Marck Script', cursive;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            filter: blur(0.5px) contrast(1.2); /* Легкое размытие для свечения */
+        }
+
+        #startBtn {
+            position: relative;
+            z-index: 10;
+            padding: 20px 50px;
+            font-size: 28px;
+            font-family: 'Marck Script', cursive;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 105, 180, 0.6);
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(255, 105, 180, 0.4), inset 0 0 10px rgba(255, 105, 180, 0.2);
+            transition: all 0.4s ease;
+            backdrop-filter: blur(5px);
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.8);
+            letter-spacing: 1px;
+        }
+
+        #startBtn:hover {
+            background: rgba(255, 105, 180, 0.3);
+            box-shadow: 0 0 30px rgba(255, 105, 180, 0.8), inset 0 0 20px rgba(255, 105, 180, 0.4);
+            transform: scale(1.05);
+            border-color: #ff69b4;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.8);
+            transition: all 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <button id="startBtn">Нажми меня...</button>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const btn = document.getElementById('startBtn');
+
+        let width, height;
+        let particles = [];
+        let animationId;
+        
+        // Настройка размера канваса
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Формула сердца
+        function getHeartPoint(angle) {
+            const t = angle;
+            const x = 16 * Math.pow(Math.sin(t), 3);
+            const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+            return { x, y };
+        }
+
+        class Particle {
+            constructor(targetX, targetY, type) {
+                this.x = width / 2 + (Math.random() - 0.5) * 50;
+                this.y = height / 2 + (Math.random() - 0.5) * 50;
+                
+                this.targetX = targetX;
+                this.targetY = targetY;
+                
+                this.size = Math.random() * 2.5 + 0.5;
+                // Разные оттенки розового, красного и немного белого для блеска
+                const colors = ['#ff3366', '#ff6b81', '#ff9eb5', '#ffffff', '#ff0055'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+                
+                this.speed = 0.04 + Math.random() * 0.04;
+                this.type = type; // 'heart' или 'text'
+                
+                // Для мерцания
+                this.baseAlpha = 0.8;
+                this.pulseSpeed = 0.02 + Math.random() * 0.03;
+                this.alphaOffset = Math.random() * Math.PI * 2;
+            }
+
+            update(time) {
+                // Движение к цели
+                this.x += (this.targetX - this.x) * this.speed;
+                this.y += (this.targetY - this.y) * this.speed;
+
+                // Мерцание когда долетели
+                if (Math.abs(this.x - this.targetX) < 1 && Math.abs(this.y - this.targetY) < 1) {
+                    this.currentAlpha = this.baseAlpha + Math.sin(time * this.pulseSpeed + this.alphaOffset) * 0.3;
+                } else {
+                    this.currentAlpha = 1;
+                }
+            }
+
+            draw() {
+                ctx.globalAlpha = this.currentAlpha || 1;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        function createHeartParticles() {
+            particles = [];
+            const scale = Math.min(width, height) / 30; 
+            const centerX = width / 2;
+            const centerY = height / 2 - 50; // Чуть выше центра
+
+            // Точки сердца (контур и заполнение)
+            for (let i = 0; i < 400; i++) {
+                const angle = (Math.PI * 2 * i) / 400;
+                const pos = getHeartPoint(angle);
+                
+                // Случайное смещение внутрь для объема
+                const r = Math.sqrt(Math.random()); 
+                const x = centerX + pos.x * scale * r; 
+                const y = centerY + pos.y * scale * r;
+                
+                particles.push(new Particle(x, y, 'heart'));
+            }
+        }
+
+        function createTextParticles(text) {
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = width;
+            tempCanvas.height = height;
+
+            // Размер шрифта зависит от экрана
+            const fontSize = Math.min(width, height) / 8;
+            tempCtx.font = `${fontSize}px 'Marck Script'`;
+            tempCtx.fillStyle = 'white';
+            tempCtx.textAlign = 'center';
+            tempCtx.textBaseline = 'middle';
+            
+            // Рисуем текст ниже сердца
+            tempCtx.fillText(text, width / 2, height / 2 + 120);
+
+            const imageData = tempCtx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+
+            const step = 3; // Плотность точек текста
+            for (let y = 0; y < height; y += step) {
+                for (let x = 0; x < width; x += step) {
+                    const index = (y * width + x) * 4;
+                    const alpha = data[index + 3];
+                    
+                    if (alpha > 128) {
+                        particles.push(new Particle(x, y, 'text'));
+                    }
+                }
+            }
+        }
+
+        let time = 0;
+        function animate() {
+            // Очистка с легким шлейфом
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(0, 0, width, height);
+
+            time++;
+            particles.forEach(p => {
+                p.update(time);
+                p.draw();
+            });
+
+            // Эффект пульсации всего сердца после сборки
+            if (time > 200) {
+               // Можно добавить глобальную пульсацию, но пока оставим мерцание точек
+            }
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        btn.addEventListener('click', () => {
+            btn.classList.add('hidden');
+            
+            // Запуск анимации
+            animate();
+            
+            // Сборка сердца
+            createHeartParticles();
+            
+            // Появление текста с задержкой
+            setTimeout(() => {
+                createTextParticles("Я люблю тебя, Лера");
+            }, 1200);
+        });
+    </script>
+</body>
+</html>
